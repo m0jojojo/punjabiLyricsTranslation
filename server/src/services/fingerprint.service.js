@@ -46,15 +46,26 @@ class FingerprintService {
 
         // Parse fingerprint from output
         // Format: DURATION=123 FINGERPRINT=...
-        const fingerprintMatch = stdout.match(/FINGERPRINT=([^\n]+)/);
+        const fingerprintMatch = stdout.match(/FINGERPRINT=([^\n\r]+)/);
         const durationMatch = stdout.match(/DURATION=(\d+)/);
 
         if (!fingerprintMatch) {
           throw new Error('Failed to generate fingerprint');
         }
 
-        const fingerprint = fingerprintMatch[1].trim();
+        // Get fingerprint string (comma-separated numbers)
+        let fingerprint = fingerprintMatch[1].trim();
+        
+        // AcoustID API expects clean fingerprint format
+        // Remove any whitespace, newlines, or extra characters
+        fingerprint = fingerprint.replace(/\s+/g, ''); // Remove all whitespace
+        
         const duration = durationMatch ? parseInt(durationMatch[1], 10) : null;
+        
+        // Validate fingerprint format (should be comma-separated numbers)
+        if (!/^\d+(,\d+)*$/.test(fingerprint)) {
+          throw new Error(`Invalid fingerprint format: ${fingerprint.substring(0, 50)}...`);
+        }
 
         // Clean up temp file
         await fs.unlink(tempFilePath).catch(() => {});
