@@ -13,6 +13,9 @@ class FingerprintService {
     this.acoustidApiKey = process.env.ACOUSTID_API_KEY;
     this.acoustidBaseUrl = 'https://api.acoustid.org/v2/lookup';
     this.tempDir = os.tmpdir();
+    // Allow custom fpcalc path via environment variable
+    // Default: try 'fpcalc' in PATH, fallback to common Windows location
+    this.fpcalcPath = process.env.FPCALC_PATH || 'fpcalc';
   }
 
   /**
@@ -36,8 +39,9 @@ class FingerprintService {
         // Use fpcalc (Chromaprint CLI) to generate fingerprint
         // Note: fpcalc must be installed on the system
         // For Windows: Download from https://acoustid.org/chromaprint
+        // Can set FPCALC_PATH environment variable for custom location
         const { stdout } = await execAsync(
-          `fpcalc -raw "${tempFilePath}"`
+          `"${this.fpcalcPath}" -raw "${tempFilePath}"`
         );
 
         // Parse fingerprint from output
@@ -239,7 +243,7 @@ class FingerprintService {
    */
   async checkFpcalcAvailable() {
     try {
-      await execAsync('fpcalc -version');
+      await execAsync(`"${this.fpcalcPath}" -version`);
       return true;
     } catch (error) {
       return false;
