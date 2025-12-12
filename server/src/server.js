@@ -15,6 +15,13 @@ const connectDB = async () => {
     console.log(`✅ MongoDB Connected: ${conn.connection.host}`);
   } catch (error) {
     console.error('❌ MongoDB connection error:', error.message);
+    if (error.message.includes('whitelist') || error.message.includes('IP')) {
+      console.error('💡 Tip: Add your IP to MongoDB Atlas whitelist:');
+      console.error('   https://www.mongodb.com/docs/atlas/security-whitelist/');
+      console.error('   Or use 0.0.0.0/0 to allow all IPs (less secure, for development only)');
+    }
+    console.warn('⚠️  Server will continue without database connection.');
+    console.warn('   Some features (auth, sessions) will not work until MongoDB is connected.');
     // Don't exit - allow server to start even if DB is unavailable
     // This is useful for development when DB might not be set up yet
   }
@@ -38,16 +45,24 @@ const startServer = async () => {
 startServer();
 
 // Graceful shutdown
-const gracefulShutdown = (signal) => {
+const gracefulShutdown = async (signal) => {
   console.log(`${signal} signal received: closing HTTP server`);
 
   if (server) {
-    server.close(() => {
+    server.close(async () => {
       console.log('HTTP server closed');
+      
+      // Close MongoDB connection
       mongoose.connection.close(false, () => {
         console.log('MongoDB connection closed');
-        process.exit(0);
       });
+
+      // Close Redis connection
+      const cacheService = require('./services/cache.service');
+      await cacheService.disconnect();
+      console.log('Redis connection closed');
+
+      process.exit(0);
     });
   } else {
     process.exit(0);
