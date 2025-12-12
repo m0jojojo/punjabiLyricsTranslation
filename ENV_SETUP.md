@@ -31,6 +31,12 @@
    - Get from: Redis Cloud or run locally
    - Used for: Caching and sessions
 
+6. **ACOUSTID_API_KEY**
+   - Get from: https://acoustid.org/api-key
+   - Create account and request API key
+   - Used for: Audio fingerprinting and song identification
+   - Optional: Service works without it but won't identify unknown songs
+
 ### Optional Variables
 
 - **PORT**: Server port (default: 3001)
