@@ -4,7 +4,8 @@ class SpotifyService {
   constructor() {
     this.clientId = process.env.SPOTIFY_CLIENT_ID;
     this.clientSecret = process.env.SPOTIFY_CLIENT_SECRET;
-    this.redirectUri = process.env.SPOTIFY_REDIRECT_URI || 'http://localhost:3001/api/auth/spotify/callback';
+    // Spotify doesn't allow 'localhost' - must use 127.0.0.1 or [::1] for loopback
+    this.redirectUri = process.env.SPOTIFY_REDIRECT_URI || 'http://127.0.0.1:3001/api/auth/spotify/callback';
     this.baseUrl = 'https://accounts.spotify.com';
     this.apiUrl = 'https://api.spotify.com/v1';
   }
