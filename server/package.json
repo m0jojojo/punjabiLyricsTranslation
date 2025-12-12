@@ -1,0 +1,15 @@
+{
+  "name": "punjabi-lyrics-server",
+  "version": "0.1.0",
+  "description": "Backend server for Punjabi lyrics translation",
+  "main": "src/server.js",
+  "private": true,
+  "scripts": {
+    "dev": "nodemon src/server.js",
+    "start": "node src/server.js",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

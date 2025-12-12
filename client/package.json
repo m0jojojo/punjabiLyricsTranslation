@@ -1,0 +1,15 @@
+{
+  "name": "punjabi-lyrics-client",
+  "version": "0.1.0",
+  "description": "Frontend client for Punjabi lyrics translation",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
