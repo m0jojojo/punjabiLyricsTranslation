@@ -1,0 +1,23 @@
+# <type>(<scope>): <subject>
+#
+# <body>
+#
+# <footer>
+
+# Types:
+# feat:     New feature
+# fix:      Bug fix
+# docs:     Documentation changes
+# style:    Code style changes (formatting, missing semicolons, etc.)
+# refactor: Code refactoring
+# test:     Adding or updating tests
+# chore:    Maintenance tasks, dependencies, build config
+# perf:     Performance improvements
+# ci:       CI/CD changes
+
+# Examples:
+# feat(auth): implement Spotify OAuth flow
+# fix(translation): handle empty audio chunks gracefully
+# test(whisper): add unit tests for audio processing
+# docs(readme): add local setup instructions
+
