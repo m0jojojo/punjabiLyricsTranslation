@@ -39,8 +39,9 @@ app.get('/health', (req, res) => {
   });
 });
 
-// API routes will be added here
-// app.use('/api', apiRoutes);
+// API routes
+const authRoutes = require('./routes/authRoutes');
+app.use('/api/auth', authRoutes);
 
 // 404 handler
 app.use((req, res) => {
