@@ -16,5 +16,19 @@ router.get('/:spotifyId', songController.getTrackMetadata);
  */
 router.get('/:spotifyId/segments', songController.getSongSegments);
 
+/**
+ * @route   POST /api/song/:spotifyId/generate-from-lyrics
+ * @desc    Generate song segments from lyrics with timestamps
+ * @access  Public
+ */
+router.post('/:spotifyId/generate-from-lyrics', songController.generateFromLyrics);
+
+/**
+ * @route   POST /api/song/:spotifyId/translate
+ * @desc    Translate song segments using OpenAI
+ * @access  Public
+ */
+router.post('/:spotifyId/translate', songController.translateSegments);
+
 module.exports = router;
 
