@@ -109,7 +109,12 @@ const songSchema = new mongoose.Schema(
 // Indexes for efficient queries
 songSchema.index({ spotifyId: 1 });
 songSchema.index({ fingerprintIds: 1 });
-songSchema.index({ title: 'text', artist: 'text' }); // Text search
+// Text search index with language_override to avoid conflict with our 'language' field
+// MongoDB will use 'none' as language override (disables language-specific processing)
+songSchema.index(
+  { title: 'text', artist: 'text' },
+  { default_language: 'none', language_override: 'none' }
+);
 songSchema.index({ createdAt: -1 });
 songSchema.index({ language: 1 });
 
