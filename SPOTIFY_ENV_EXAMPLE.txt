@@ -1,0 +1,12 @@
+﻿# Spotify OAuth Configuration
+SPOTIFY_CLIENT_ID=your_spotify_client_id_here
+SPOTIFY_CLIENT_SECRET=your_spotify_client_secret_here
+SPOTIFY_REDIRECT_URI=http://localhost:3001/api/auth/spotify/callback
+# Alternative: Use ngrok URL or custom domain
+# SPOTIFY_REDIRECT_URI=https://your-domain.com/api/auth/spotify/callback
+
+# Callback mode: 'redirect' (default) or 'html' (returns HTML page instead of redirecting)
+# SPOTIFY_CALLBACK_MODE=html
+
+# Client URL for redirects after OAuth
+CLIENT_URL=http://localhost:3000
