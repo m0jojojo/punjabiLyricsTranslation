@@ -43,9 +43,11 @@ app.get('/health', (req, res) => {
 const authRoutes = require('./routes/authRoutes');
 const spotifyRoutes = require('./routes/spotifyRoutes');
 const identifyRoutes = require('./routes/identifyRoutes');
+const songRoutes = require('./routes/songRoutes');
 app.use('/api/auth', authRoutes);
 app.use('/api/auth/spotify', spotifyRoutes);
 app.use('/api/identify', identifyRoutes);
+app.use('/api/song', songRoutes);
 
 // 404 handler
 app.use((req, res) => {
