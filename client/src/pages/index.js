@@ -29,11 +29,18 @@ export default function Home() {
       // Send audio chunk to server via Socket.IO
       if (socketService.getStatus().isConnected) {
         console.log(`📤 Sending audio chunk: ${chunk.duration}ms, ${chunk.sampleRate}Hz`);
+        // sendAudioChunk now returns a Promise - handle it asynchronously
         socketService.sendAudioChunk(chunk.data, {
           timestamp: chunk.timestamp,
           duration: chunk.duration,
           sampleRate: chunk.sampleRate,
           channels: chunk.channels,
+        }).then((success) => {
+          if (!success) {
+            console.warn('⚠️  Audio chunk failed to send (socket may have disconnected)');
+          }
+        }).catch((error) => {
+          console.error('❌ Error sending audio chunk:', error);
         });
       } else {
         console.warn('⚠️  Socket not connected, cannot send audio chunk');

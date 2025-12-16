@@ -190,4 +190,3 @@ class SocketService {
 
 // Export singleton instance
 export default new SocketService();
-
