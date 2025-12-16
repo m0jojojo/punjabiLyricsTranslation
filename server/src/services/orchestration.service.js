@@ -7,6 +7,7 @@
 const cacheService = require('./cache.service');
 const spotifyService = require('./spotify.service');
 const translationService = require('./translation.service');
+const fingerprintService = require('./fingerprint.service');
 const Song = require('../models/Song');
 
 class OrchestrationService {
@@ -78,19 +79,24 @@ class OrchestrationService {
       }
 
       // Path 2: Audio buffer provided (try identification)
-      if (audioBuffer) {
+      if (audioBuffer && audioBuffer.length > 0) {
+        console.log(`📊 Attempting audio identification (buffer size: ${audioBuffer.length} bytes)`);
         const result = await this.handleAudioIdentificationPath(audioBuffer, session);
         if (result) {
           session.status = 'completed';
           session.mode = result.mode;
-          session.segments = result.segments;
+          session.segments = result.segments || [];
           return {
             sessionId,
             mode: result.mode,
-            segments: result.segments,
+            segments: result.segments || [],
             cached: result.cached || false,
+            identified: result.identified || false,
+            identificationSource: result.identificationSource || null,
           };
         }
+        // If identification didn't return a result, continue to mic mode fallback
+        console.log(`⚠️  Audio identification did not return segments, falling back to mic mode`);
       }
 
       // Path 3: Fallback to mic mode
@@ -182,15 +188,88 @@ class OrchestrationService {
     try {
       console.log(`📊 Path 2: Audio identification mode`);
 
-      // Step 1: Identify the song using fingerprinting
-      // This would use the fingerprint service
-      // For now, return null to fallback to mic mode
-      console.log(`⚠️  Audio identification not fully integrated in orchestration`);
-      console.log(`   Falling back to mic mode`);
+      // Step 1: Check if fingerprinting is available
+      const fpcalcAvailable = await fingerprintService.checkFpcalcAvailable();
+      if (!fpcalcAvailable) {
+        console.log(`⚠️  Fingerprinting service not available (fpcalc not installed)`);
+        console.log(`   Falling back to mic mode`);
+        return null;
+      }
+
+      // Step 2: Identify the song using fingerprinting
+      // Determine audio format from buffer or default to mp3
+      // For now, we'll try mp3 first (most common format)
+      const audioFormat = 'mp3'; // Could be enhanced to detect format from buffer
+      console.log(`🔍 Identifying song from audio fingerprint (format: ${audioFormat})...`);
+      const identifyResult = await fingerprintService.identifySong(audioBuffer, audioFormat);
+
+      if (!identifyResult || !identifyResult.match) {
+        console.log(`⚠️  Song could not be identified from audio`);
+        console.log(`   Falling back to mic mode`);
+        return null;
+      }
+
+      console.log(`✅ Song identified: "${identifyResult.song.title}" by ${identifyResult.song.artist}`);
+      console.log(`   Spotify ID: ${identifyResult.song.spotifyId || 'none'}`);
+      console.log(`   Source: ${identifyResult.source}`);
+      console.log(`   AcoustID Score: ${identifyResult.acoustidScore || 'N/A'}`);
+
+      // Check if this is a partial match (Unknown title/artist from AcoustID)
+      const isPartialMatch = identifyResult.song.title?.includes('Unknown') || 
+                             identifyResult.song.artist?.includes('Unknown');
+      
+      if (isPartialMatch) {
+        console.log(`ℹ️  Partial match: AcoustID found fingerprint but metadata incomplete`);
+        console.log(`   This is normal - AcoustID may have fingerprint without full metadata`);
+      }
+
+      // Step 3: If song has Spotify ID, follow Spotify path
+      if (identifyResult.song.spotifyId) {
+        console.log(`🔄 Following Spotify path with identified Spotify ID...`);
+        const spotifyResult = await this.handleSpotifyPath(identifyResult.song.spotifyId, session);
+        if (spotifyResult) {
+          // Add identification metadata
+          spotifyResult.identified = true;
+          spotifyResult.identificationSource = identifyResult.source;
+          spotifyResult.acoustidScore = identifyResult.acoustidScore;
+          return spotifyResult;
+        }
+      }
+
+      // Step 4: If song found but no Spotify ID, check if it has segments
+      if (identifyResult.song.segments && identifyResult.song.segments.length > 0) {
+        console.log(`✅ Found segments in identified song (${identifyResult.song.segments.length} segments)`);
+        // Cache them if we have a spotifyId or song ID
+        const songId = identifyResult.song.spotifyId || identifyResult.song._id?.toString();
+        if (songId && cacheService.isReady()) {
+          await cacheService.setSongSegments(songId, identifyResult.song.segments);
+        }
+        session.mode = 'audio_identified';
+        return {
+          mode: 'audio_identified',
+          segments: identifyResult.song.segments,
+          cached: false,
+          identified: true,
+          identificationSource: identifyResult.source,
+          acoustidScore: identifyResult.acoustidScore,
+        };
+      }
+
+      // Step 5: Song identified but no segments - fallback to mic mode
+      // This is expected when AcoustID has fingerprint but no metadata/segments
+      if (isPartialMatch) {
+        console.log(`ℹ️  Song identified by fingerprint but no metadata/segments available`);
+        console.log(`   AcoustID matched the audio but doesn't have song details`);
+        console.log(`   Falling back to mic mode for real-time translation`);
+      } else {
+        console.log(`⚠️  Song identified but no segments available`);
+        console.log(`   Falling back to mic mode for real-time translation`);
+      }
       return null;
     } catch (error) {
       console.error(`❌ Audio identification path error: ${error.message}`);
-      return null; // Fallback to mic mode
+      // Don't throw - gracefully fallback to mic mode
+      return null;
     }
   }
 
