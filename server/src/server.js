@@ -1,5 +1,7 @@
 const mongoose = require('mongoose');
 const app = require('./app');
+const cache = require('./services/cache.service');
+const socketService = require('./services/socket.service');
 
 const PORT = process.env.PORT || 3001;
 
@@ -32,12 +34,16 @@ let server;
 
 const startServer = async () => {
   await connectDB();
+  // Redis is auto-initialized in cache service constructor
 
   server = app.listen(PORT, () => {
     console.log(`🚀 Server running on port ${PORT}`);
     console.log(`📝 Environment: ${process.env.NODE_ENV || 'development'}`);
     console.log(`🌐 Health check: http://localhost:${PORT}/health`);
   });
+
+  // Initialize Socket.IO
+  socketService.initialize(server);
 
   return server;
 };
