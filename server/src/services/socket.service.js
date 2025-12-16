@@ -4,6 +4,8 @@
  */
 
 const { Server } = require('socket.io');
+const whisperService = require('./whisper.service');
+const translationService = require('./translation.service');
 
 class SocketService {
   constructor() {
@@ -189,17 +191,83 @@ class SocketService {
         offset += chunk.data.length;
       });
 
-      // TODO: Send to Whisper service for transcription (Phase 5.3)
-      // For now, emit a placeholder response
-      const placeholderSegment = {
-        original: 'Processing audio...',
-        meaning: 'Audio transcription will be available in Phase 5.3',
-        emotion: 'other',
-        context: 'Placeholder until Whisper integration is complete',
-        timestamp: Date.now(),
-      };
+      // Send to Whisper service for transcription
+      if (!whisperService.isAvailable()) {
+        console.warn('⚠️  Whisper service not available, sending placeholder');
+        const placeholderSegment = {
+          original: 'Processing audio...',
+          meaning: 'Whisper service not configured. Please set OPENAI_API_KEY.',
+          emotion: 'other',
+          context: 'Whisper transcription unavailable',
+          timestamp: Date.now(),
+        };
+        socket.emit('new_segment', placeholderSegment);
+        session.audioChunks = [];
+        return;
+      }
 
-      socket.emit('new_segment', placeholderSegment);
+      try {
+        console.log(`🎤 Sending ${session.audioChunks.length} chunks to Whisper for transcription...`);
+        
+        // Extract audio buffers from chunks
+        const audioBuffers = session.audioChunks.map((chunk) => chunk.data);
+        
+        // Transcribe using Whisper
+        // Note: Whisper doesn't support 'pa' code, so we use auto-detect for Punjabi
+        // or specify a supported language. For Punjabi, we'll let Whisper auto-detect.
+        const languageCode = session.language === 'punjabi' ? null : (session.language === 'english' ? 'en' : null);
+        
+        const transcription = await whisperService.transcribeChunks(audioBuffers, {
+          language: languageCode, // null = auto-detect (works better for Punjabi)
+          sampleRate: session.sampleRate || 16000,
+          channels: session.channels || 1,
+          responseFormat: 'verbose_json',
+        });
+
+        console.log(`✅ Whisper transcription: "${transcription.text}"`);
+
+        // Extract segments with timestamps
+        const segments = whisperService.extractSegments(transcription);
+
+        // Translate and emit each segment to client
+        for (const segment of segments) {
+          let segmentData = {
+            original: segment.text,
+            meaning: segment.text, // Default to original if translation fails
+            emotion: 'other',
+            context: 'Transcribed from audio',
+            timestamp: Date.now(),
+            start: segment.start,
+            end: segment.end,
+          };
+
+          // Translate the transcribed text
+          if (translationService.isAvailable() && segment.text.trim()) {
+            try {
+              console.log(`🔄 Translating: "${segment.text}"`);
+              const translation = await translationService.translateSegment(segment.text);
+              segmentData.meaning = translation.meaning || segment.text;
+              segmentData.emotion = translation.emotion || 'other';
+              segmentData.context = translation.context || 'Transcribed from audio';
+              console.log(`✅ Translated: "${segment.text}" → "${translation.meaning}"`);
+            } catch (translationError) {
+              console.warn(`⚠️  Translation failed for "${segment.text}": ${translationError.message}`);
+              // Keep original text as meaning if translation fails
+            }
+          } else if (!translationService.isAvailable()) {
+            console.warn('⚠️  Translation service not available, using original text');
+          }
+
+          socket.emit('new_segment', segmentData);
+          console.log(`📤 Emitted segment: "${segment.text}" → "${segmentData.meaning}" (${segment.start}s - ${segment.end}s)`);
+        }
+      } catch (error) {
+        console.error(`❌ Whisper transcription error: ${error.message}`);
+        socket.emit('translation:error', {
+          error: 'Failed to transcribe audio',
+          message: error.message,
+        });
+      }
 
       // Clear processed chunks
       session.audioChunks = [];
