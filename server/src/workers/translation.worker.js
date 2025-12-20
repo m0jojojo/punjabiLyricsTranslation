@@ -25,24 +25,38 @@ async function processTranslationJob(job) {
     await job.updateProgress(10);
 
     // Translate lyrics
-    const segments = await translationService.translateLyrics(lyrics, {
+    const translationResults = await translationService.translateLyrics(lyrics, {
       preserveFormatting: true,
       includeMeaning: true,
     });
 
     await job.updateProgress(50);
 
-    // Save segments to database
-    if (songId) {
-      const song = await Song.findById(songId);
-      if (song) {
-        song.segments = segments;
-        await song.save();
-        console.log(`✅ Saved ${segments.length} segments to database for song ${songId}`);
-      }
-    }
+    // Transform segments to match Song schema
+    // Calculate estimated timestamps (evenly distributed across song duration)
+    const song = songId ? await Song.findById(songId) : null;
+    const durationMs = song?.duration_ms || 180000; // Default 3 minutes
+    const segmentDuration = durationMs / translationResults.length;
+
+    const segments = translationResults.map((result, index) => ({
+      index: index,
+      start_ms: Math.floor(index * segmentDuration),
+      end_ms: Math.floor((index + 1) * segmentDuration),
+      meaning: result.meaning,
+      emotion: result.emotion || 'other',
+      context: result.context || null,
+      source: 'spotify_lyrics',
+      confidence: 0.9, // High confidence for Spotify lyrics
+    }));
 
     await job.updateProgress(75);
+
+    // Save segments to database
+    if (song) {
+      song.segments = segments;
+      await song.save();
+      console.log(`✅ Saved ${segments.length} segments to database for song ${songId}`);
+    }
 
     // Cache segments for fast retrieval
     const cacheKey = spotifyId || songId;

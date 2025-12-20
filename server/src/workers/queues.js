@@ -7,11 +7,22 @@ const { Queue } = require('bullmq');
 const Redis = require('ioredis');
 
 // Redis connection for BullMQ
-const redisConnection = new Redis({
-  host: process.env.REDIS_HOST || 'localhost',
-  port: process.env.REDIS_PORT || 6379,
-  maxRetriesPerRequest: null, // Required for BullMQ
-});
+// Support both REDIS_URL (like cache service) and REDIS_HOST/REDIS_PORT
+let redisConnection;
+
+if (process.env.REDIS_URL) {
+  // Use REDIS_URL if provided (same as cache service)
+  redisConnection = new Redis(process.env.REDIS_URL, {
+    maxRetriesPerRequest: null, // Required for BullMQ
+  });
+} else {
+  // Fall back to host/port configuration
+  redisConnection = new Redis({
+    host: process.env.REDIS_HOST || 'localhost',
+    port: process.env.REDIS_PORT || 6379,
+    maxRetriesPerRequest: null, // Required for BullMQ
+  });
+}
 
 // Translation queue for heavy translation jobs
 const translationQueue = new Queue('translation', {
