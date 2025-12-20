@@ -44,10 +44,12 @@ const authRoutes = require('./routes/authRoutes');
 const spotifyRoutes = require('./routes/spotifyRoutes');
 const identifyRoutes = require('./routes/identifyRoutes');
 const songRoutes = require('./routes/songRoutes');
+const orchestrationRoutes = require('./routes/orchestrationRoutes');
 app.use('/api/auth', authRoutes);
 app.use('/api/auth/spotify', spotifyRoutes);
 app.use('/api/identify', identifyRoutes);
 app.use('/api/song', songRoutes);
+app.use('/api', orchestrationRoutes);
 
 // 404 handler
 app.use((req, res) => {

@@ -4,6 +4,8 @@
  */
 
 const { Server } = require('socket.io');
+const whisperService = require('./whisper.service');
+const translationService = require('./translation.service');
 
 class SocketService {
   constructor() {
@@ -189,17 +191,41 @@ class SocketService {
         offset += chunk.data.length;
       });
 
-      // TODO: Send to Whisper service for transcription (Phase 5.3)
-      // For now, emit a placeholder response
-      const placeholderSegment = {
-        original: 'Processing audio...',
-        meaning: 'Audio transcription will be available in Phase 5.3',
-        emotion: 'other',
-        context: 'Placeholder until Whisper integration is complete',
+      // Send to Whisper service for transcription
+      if (!whisperService.isAvailable()) {
+        throw new Error('Whisper service is not available (missing OPENAI_API_KEY)');
+      }
+
+      const transcription = await whisperService.transcribePcmBuffer(combinedBuffer, {
+        sampleRate: session.sampleRate || 16000,
+        channels: session.channels || 1,
+      });
+
+      const originalText = (transcription.text || '').trim();
+
+      if (!originalText) {
+        console.warn('⚠️  Whisper returned empty transcription');
+        session.audioChunks = [];
+        return;
+      }
+
+      // Translate the transcribed Punjabi text into English meaning
+      if (!translationService.isAvailable()) {
+        throw new Error('Translation service is not available (missing OPENAI_API_KEY)');
+      }
+
+      const translation = await translationService.translateSegment(originalText);
+
+      const segment = {
+        original: originalText,
+        meaning: translation.meaning,
+        emotion: translation.emotion,
+        context: translation.context,
         timestamp: Date.now(),
       };
 
-      socket.emit('new_segment', placeholderSegment);
+      // Emit translated segment to client
+      socket.emit('new_segment', segment);
 
       // Clear processed chunks
       session.audioChunks = [];
