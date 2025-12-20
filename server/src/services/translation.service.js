@@ -191,6 +191,57 @@ Respond in JSON format with:
   }
 
   /**
+   * Translate full lyrics text into segments
+   * Splits lyrics into lines and translates each line
+   * @param {string} lyrics - Full lyrics text (can be multiline)
+   * @param {Object} options - Translation options
+   * @param {boolean} options.preserveFormatting - Preserve line breaks
+   * @param {boolean} options.includeMeaning - Include meaning in segments
+   * @returns {Promise<Array<Object>>} Array of segment objects with original, meaning, emotion, context
+   */
+  async translateLyrics(lyrics, options = {}) {
+    if (!lyrics || typeof lyrics !== 'string' || !lyrics.trim()) {
+      throw new Error('Lyrics must be a non-empty string');
+    }
+
+    // Split lyrics into lines (segments)
+    const lines = lyrics
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line.length > 0);
+
+    if (lines.length === 0) {
+      return [];
+    }
+
+    // Translate all segments
+    const translations = await this.translateSegments(lines, {
+      batchSize: options.batchSize || 5,
+      delay: options.delay || 1000,
+    });
+
+    // Combine original lines with translations
+    const segments = lines.map((original, index) => {
+      const translation = translations[index] || {
+        meaning: original,
+        emotion: 'other',
+        context: null,
+      };
+
+      return {
+        original,
+        meaning: translation.meaning,
+        emotion: translation.emotion,
+        context: translation.context,
+        start: null, // Will be set if timestamps are available
+        end: null,
+      };
+    });
+
+    return segments;
+  }
+
+  /**
    * Get estimated cost for translation (for monitoring)
    * @param {number} segmentCount - Number of segments
    * @param {string} model - Model used
