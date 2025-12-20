@@ -19,8 +19,8 @@ class SocketService {
    */
   connect(serverUrl = null, options = {}) {
     if (this.socket?.connected) {
-      console.warn('Socket already connected');
-      return;
+      console.warn('Socket already connected, returning existing socket:', this.socket.id);
+      return this.socket;
     }
 
     const url = serverUrl || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';

@@ -209,12 +209,21 @@ class SocketService {
         return;
       }
 
+      console.log(`📝 Transcribed text: "${originalText}"`);
+
       // Translate the transcribed Punjabi text into English meaning
       if (!translationService.isAvailable()) {
+        console.error('❌ Translation service is not available (missing OPENAI_API_KEY)');
         throw new Error('Translation service is not available (missing OPENAI_API_KEY)');
       }
 
+      console.log(`🔄 Translating text: "${originalText}"`);
       const translation = await translationService.translateSegment(originalText);
+      console.log(`✅ Translation complete:`, {
+        meaning: translation.meaning,
+        emotion: translation.emotion,
+        context: translation.context,
+      });
 
       const segment = {
         original: originalText,
@@ -225,7 +234,26 @@ class SocketService {
       };
 
       // Emit translated segment to client
-      socket.emit('new_segment', segment);
+      console.log(`📤 Emitting new_segment to socket ${socket.id}:`, segment);
+      console.log(`📤 Socket connected status: ${socket.connected}`);
+      
+      if (socket.connected) {
+        socket.emit('new_segment', segment);
+        console.log(`✅ Segment emitted successfully to connected socket ${socket.id}`);
+      } else {
+        console.warn(`⚠️  Socket ${socket.id} is not connected, cannot emit segment`);
+        // Try to find the socket by ID in case it reconnected
+        const currentSocket = this.io.sockets.sockets.get(socket.id);
+        if (currentSocket && currentSocket.connected) {
+          console.log(`🔄 Found reconnected socket, emitting to it`);
+          currentSocket.emit('new_segment', segment);
+        } else {
+          console.error(`❌ Socket ${socket.id} not found in active sockets`);
+          // Broadcast to all connected sockets as fallback (for debugging)
+          console.log(`📡 Broadcasting to all connected sockets as fallback`);
+          this.io.emit('new_segment', segment);
+        }
+      }
 
       // Clear processed chunks
       session.audioChunks = [];
